@@ -1,33 +1,33 @@
 <!doctype html>
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#102f33">
+<meta name="theme-color" content="#102641">
 <title>ТриМаршрут — расчёт грузоперевозки</title>
-<link rel="stylesheet" href="/static/style.css?v=admin2"><script defer src="/static/app.js?v=orders1"></script>
+<link rel="stylesheet" href="/static/style.css?v=log3"><script defer src="/static/app.js?v=log3"></script>
 </head><body>
 <a class="skip" href="#calc">Перейти к калькулятору</a>
-<header><div class="top wrap"><a class="brand" href="/" aria-label="ТриМаршрут, главная"><b aria-hidden="true">≋</b>ТриМаршрут</a>
+<header><div class="top wrap"><a class="brand" href="/" aria-label="ТриМаршрут, главная"><svg viewBox="0 0 42 36" width="40" height="36" aria-hidden="true"><path fill="#ed5b20" d="M1 4h8l10 14L9 32H1l10-14zM14 4h8l10 14-10 14h-8l10-14z"/><path fill="currentColor" d="M27 4h6l9 14-9 14h-6l9-14z"/></svg>ТриМаршрут</a>
 <button id="menu" class="outline" aria-expanded="false" aria-controls="nav">Меню</button>
 <nav id="nav" aria-label="Основная навигация"><a href="/services">Тарифы</a><a href="#calc">Калькулятор</a><a href="/about">О проекте</a><a href="/contacts">Контакты</a><a href="/admin">Админка</a></nav>
-<a class="small-cta" href="#order">Заявка</a></div></header>
+<a class="small-cta" href="#order">Заявка <span aria-hidden="true">→</span></a></div></header>
 <main><section class="hero">
 <img class="hero-photo" src="/static/train.webp" alt="" fetchpriority="high">
-<div class="wrap hero-grid"><div class="intro"><p class="kicker"><i></i> ТРАНСПОРТНАЯ ЛОГИСТИКА</p>
-<h1>Три вида<br>транспорта.<br><em>Один маршрут.</em></h1>
-<p class="lead">Соедините авто, поезд и самолёт в одной перевозке. Узнайте стоимость каждого участка и время в пути.</p>
-<a class="primary" href="#calc">Рассчитать маршрут</a></div>
+<div class="wrap hero-grid"><div class="intro"><p class="kicker"><i></i> МУЛЬТИМОДАЛЬНЫЕ ПЕРЕВОЗКИ</p>
+<h1>Три вида транспорта.<br><em>Один маршрут.</em></h1>
+<p class="lead">Соберите маршрут из нескольких участков. Рассчитайте стоимость перевозки и срок доставки с учётом перегрузок.</p>
+<a class="primary" href="#calc">Рассчитать маршрут <span aria-hidden="true">→</span></a></div>
 </div></section>
-<div class="railbar"><div class="wrap strip"><span>Автомобиль</span><i></i><span>Железная дорога</span><i></i><span>Авиация</span></div></div>
-<section class="wrap section" id="calc"><div class="section-title"><p class="kicker">ПЛАНИРОВАНИЕ ПЕРЕВОЗКИ</p><h2>Калькулятор маршрута</h2><p>Введите расстояния вручную или загрузите пример с одной перегрузкой.</p></div>
-<div class="workspace"><form class="sheet" id="calculator"><div class="sheet-title"><h3>Параметры груза</h3><button type="button" class="text-btn" id="example">Заполнить пример</button></div>
+<div class="railbar"><div class="wrap strip"><span><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M2 17V6h12v11H8m-6 0h2m10-8h4l4 5v3h-2m-6 0h2M4 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0m12 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 14h8"/></svg>Автомобиль</span><i></i><span><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 14V6q0-3 3-3h8q3 0 3 3v8q0 3-3 3H8q-3 0-3-3ZM5 10h14M12 3v7M8 14h.5m7 0h.5M9 17l-4 5m10-5 4 5m-12-2h10"/></svg>Железная дорога</span><i></i><span><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M21 3q-1-1-3 1l-5 5L4 7 2 9l8 4-4 5-3-1-1 1 4 2 2 3 1-1-1-3 5-4 4 7 2-2-2-9 4-5q1-2 0-3Z"/></svg>Авиация</span></div></div>
+<section class="wrap section" id="calc"><div class="section-title"><p class="kicker">ПЛАНИРОВАНИЕ ПЕРЕВОЗКИ</p><h2>Калькулятор маршрута</h2><p>Укажите города и расстояния вручную. Для проверки можно загрузить пример с одной перегрузкой.</p></div>
+<div class="workspace"><form class="sheet" id="calculator"><div class="sheet-title"><h3><span class="step">01</span>Параметры груза</h3><button type="button" class="text-btn" id="example">Заполнить пример</button></div>
 <div class="two"><label>Масса, кг<input id="weight" type="number" min="0.01" max="100000" step="0.01" value="1000" required></label><label>Объём, м³<input id="volume" type="number" min="0" max="1000" step="0.01" value="3" required></label></div>
-<h3>Участки пути</h3><div id="legs"></div><button type="button" class="outline" id="add">+ Добавить участок</button>
-<hr><button type="submit" class="primary">Рассчитать стоимость</button></form>
+<h3><span class="step">02</span>Участки пути</h3><div id="legs"></div><button type="button" class="outline" id="add">+ Добавить участок</button>
+<hr><button type="submit" class="primary">Рассчитать стоимость <span aria-hidden="true">→</span></button></form>
 <aside class="estimate"><p class="kicker">МАРШРУТНЫЙ ЛИСТ</p><div id="path"></div><hr><div id="result" aria-live="polite"></div></aside></div></section>
-<section class="services section"><div class="wrap"><p class="kicker">ВИДЫ ТРАНСПОРТА</p><h2>Чем отправить груз</h2><div class="cards">
-<article><h3>Автомобиль</h3><p>Для участка от склада отправителя до терминала или получателя.</p><button class="text-btn" type="button" data-mode="Авто">Выбрать в расчёте</button></article><article><h3>Железная дорога</h3><p>Для основной части пути при перевозке крупных партий.</p><button class="text-btn" type="button" data-mode="ЖД">Выбрать в расчёте</button></article><article><h3>Авиация</h3><p>Для срочных отправлений, когда важен расчётный срок.</p><button class="text-btn" type="button" data-mode="Авиа">Выбрать в расчёте</button></article>
+<section class="services section"><div class="wrap"><p class="kicker">СПОСОБЫ ДОСТАВКИ</p><h2>Выберите транспорт</h2><div class="cards">
+<article><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M2 17V6h12v11H8m-6 0h2m10-8h4l4 5v3h-2m-6 0h2M4 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0m12 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 14h8"/></svg><h3>Автомобиль</h3><p>Для участка от склада отправителя до терминала или получателя.</p><button class="text-btn" type="button" data-mode="Авто">На первый участок →</button></article><article><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 14V6q0-3 3-3h8q3 0 3 3v8q0 3-3 3H8q-3 0-3-3ZM5 10h14M12 3v7M8 14h.5m7 0h.5M9 17l-4 5m10-5 4 5m-12-2h10"/></svg><h3>Железная дорога</h3><p>Для основной части пути при перевозке крупных партий.</p><button class="text-btn" type="button" data-mode="ЖД">На первый участок →</button></article><article><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M21 3q-1-1-3 1l-5 5L4 7 2 9l8 4-4 5-3-1-1 1 4 2 2 3 1-1-1-3 5-4 4 7 2-2-2-9 4-5q1-2 0-3Z"/></svg><h3>Авиация</h3><p>Для срочных отправлений, когда важен расчётный срок.</p><button class="text-btn" type="button" data-mode="Авиа">На первый участок →</button></article>
 </div><a href="/services">Сравнить ставки и скорость</a></div></section>
-<section class="wrap section order" id="order"><div><p class="kicker">СВЯЗЬ С ДИСПЕТЧЕРОМ</p><h2>Заявка на перевозку</h2><p id="order-type">Можно оставить заявку на консультацию или прикрепить рассчитанный маршрут.</p><p class="subtle">Укажите номер для обратной связи. Стоимость и срок доставки уточняются после рассмотрения заявки.</p></div>
+<section class="wrap section order" id="order"><div><p class="kicker">СВЯЗЬ С ДИСПЕТЧЕРОМ</p><h2>Заявка на перевозку</h2><p id="order-type">Можно оставить заявку на консультацию или прикрепить рассчитанный маршрут.</p><p class="subtle">Это учебная версия. Используйте тестовые имя и телефон. Диспетчер увидит их вместе с расчётом.</p></div>
 <form id="orderform" class="sheet" method="post" action="/api/order">
 <label>Имя<input id="name" name="name" autocomplete="given-name" placeholder="Как к вам обращаться?" required maxlength="100"></label>
 <label>Телефон<input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+7 (___) ___-__-__" required minlength="7" maxlength="40"></label>

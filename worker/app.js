@@ -15,6 +15,7 @@ function refresh() {
   revision++;
   quote = null;
   const rows = [...legs.children];
+  byId('add').textContent=rows.length===10?'Добавлено 10 участков':'+ Добавить участок';
   byId('path').replaceChildren();
   rows.forEach((row,index) => {
     row.querySelector('legend').textContent = 'Участок ' + (index + 1);
@@ -23,7 +24,9 @@ function refresh() {
     if (index) start.value = rows[index - 1].querySelector('[name=to]').value;
     row.querySelector('.remove').hidden = rows.length === 1;
     const finish = row.querySelector('[name=to]').value || 'Назначение';
-    line(byId('path'),'p',(start.value || 'Отправление') + ' → ' + finish + ' · ' + row.querySelector('select').value).className='route-line';
+    const km=Number(row.querySelector('[name=km]').value);
+    const distance=km>0?' · '+km.toLocaleString('ru-RU')+' км':'';
+    line(byId('path'),'p',(start.value || 'Отправление') + ' → ' + finish + ' · ' + row.querySelector('select').value+distance).className='route-line';
   });
   byId('add').disabled = rows.length >= 10;
   result.textContent = 'Здесь появятся цена, срок и разбивка по участкам.';
@@ -61,6 +64,8 @@ async function post(url,data) {
 byId('calculator').onsubmit = async event => {
   event.preventDefault();
   const version=revision;
+  quote=null;
+  byId('order-type').textContent='Дождитесь расчёта, чтобы приложить маршрут к заявке.';
   const button=event.currentTarget.querySelector('[type=submit]');
   const data={weight:byId('weight').value,volume:byId('volume').value,legs:[...legs.children].map(row=>Object.fromEntries([...row.querySelectorAll('input,select')].map(field=>[field.name,field.value])))};
   button.disabled=true; result.textContent='Выполняется расчёт…';
@@ -70,18 +75,33 @@ byId('calculator').onsubmit = async event => {
     quote=data; result.replaceChildren();
     line(result,'strong',money(estimate.price)).className='show-result';
     line(result,'p','Ориентировочный срок — '+estimate.days+' дн.');
-    estimate.details.forEach(item=>line(result,'p',item.route+' · '+item.mode+' · '+money(item.price)));
-    line(result,'p','Перегрузки — '+money(estimate.transfer));
+    const distance=data.legs.reduce((s,l)=>s+Number(l.km),0);
+    line(result,'p','Общий путь — '+distance.toLocaleString('ru-RU',{maximumFractionDigits:2})+' км');
+    estimate.details.forEach((item,i)=>{
+      const part=line(result,'div','');part.className='cost-line';
+      line(part,'span',(i+1)+'. '+item.mode);
+      line(part,'b',money(item.price));
+    });
+    const transfer=line(result,'div','');transfer.className='cost-line';
+    line(transfer,'span','Перегрузки × '+(data.legs.length-1));
+    line(transfer,'b',money(estimate.transfer));
     line(result,'p','Итоговая стоимость зависит от условий перевозки.').className='subtle';
     const link=line(result,'a','Оформить этот маршрут →');link.href='#order';link.className='primary';
     byId('order-type').textContent='К заявке будет приложен маршрут. Предварительная стоимость — '+money(estimate.price)+'.';
     if(matchMedia('(max-width:800px)').matches) result.scrollIntoView({block:'center'});
-  } catch(error) { if(version===revision) result.textContent=error instanceof TypeError?'Проверьте соединение и повторите расчёт.':error.message; }
+  } catch(error) { if(version===revision) {
+    byId('order-type').textContent='Расчёт не выполнен. Заявка будет отправлена как запрос на консультацию.';
+    result.textContent=error instanceof TypeError?'Проверьте соединение и повторите расчёт.':error.message; } }
   finally {button.disabled=false;}
 };
 byId('orderform').onsubmit = async event => {
   event.preventDefault();
   const form=event.currentTarget, button=form.querySelector('button');
+  if(button.disabled)return;
+  if(byId('calculator').querySelector('[type=submit]').disabled){
+    byId('notice').textContent='Расчёт ещё выполняется. Дождитесь результата и повторите отправку.';
+    return;
+  }
   button.disabled=true; byId('notice').textContent='Сохранение…';
   try {
     const data=await post('/api/order',{name:byId('name').value,phone:byId('phone').value,consent:byId('consent').checked,cargo:quote});
@@ -94,6 +114,7 @@ const menu=byId('menu');
 function closeMenu(){byId('nav').classList.remove('open');menu.setAttribute('aria-expanded','false');}
 menu.onclick=()=>menu.setAttribute('aria-expanded',String(byId('nav').classList.toggle('open')));
 byId('nav').onclick=closeMenu;
+document.addEventListener('click',event=>{if(!event.target.closest('header'))closeMenu()});
 document.addEventListener('keydown',event=>{if(event.key==='Escape' && byId('nav').classList.contains('open')){closeMenu();menu.focus();}});
 const dialog=byId('cookie-dialog');
 byId('cookies').onclick=()=>dialog.showModal();

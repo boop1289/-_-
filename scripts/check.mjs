@@ -15,7 +15,7 @@ let cookie='';
 const env={ORDER_CONTACT_KEY:randomBytes(32).toString('base64'),OWNER_TOTP_KEY:seed.toString('base64'),DISPATCHER_DIGEST:await testDigest(testPassword),DB:adapter};
 const origin='https://example.invalid';
 const send=(path,payload,auth=false,from=origin)=>site.fetch(new Request(origin+path,{method:payload?'POST':'GET',headers:{origin:from,'Content-Type':payload instanceof URLSearchParams?'application/x-www-form-urlencoded':'application/json',...(auth?{Cookie:cookie}:{})},body:payload instanceof URLSearchParams?payload:JSON.stringify(payload)}),env);
-for (const path of ['/','/about','/services','/contacts','/privacy','/offers','/admin','/static/style.css','/static/app.js','/static/train.webp']){let r=await send(path);assert.equal(r.status,200);assert.ok((await r.arrayBuffer()).byteLength>100)}
+for (const path of ['/','/about','/services','/contacts','/privacy','/offers','/admin','/static/style.css','/static/app.js','/static/admin.js','/static/train.webp']){let r=await send(path);assert.equal(r.status,200);assert.ok((await r.arrayBuffer()).byteLength>100)}
 let cargo={weight:1000,volume:3,legs:[{from:'Челябинск',to:'Казань',km:1000,mode:'Авто'},{from:'Казань',to:'Москва',km:1000,mode:'ЖД'}]};
 const calc=async c=>(await send('/api/calculate',c)).json();
 let r=await calc(cargo);assert.deepEqual([r.price,r.days,r.transfer],[6200,4,1200]);
@@ -61,6 +61,19 @@ assert.equal((await send('/admin/orders/1',st,true)).status,303);
 assert.equal(db.prepare('select status from orders where id=1').get().status,'В работе');
 let panel=await (await send('/admin',undefined,true)).text();
 for(const s of ['Казань','Консультация','В работе','Анна-Мария','tel:+12025550145'])assert.ok(panel.includes(s));
+const view=async query=>(await send('/admin?'+query,undefined,true)).text();
+assert.match(panel,/id="order-2"/);
+assert.doesNotMatch(panel,/class="rate"/);
+const filtered=await view('mode=ЖД&status=В+работе&page=9');
+assert.match(filtered,/id="order-1"/);
+assert.doesNotMatch(filtered,/id="order-2"/);
+assert.match(filtered,/data-print/);
+assert.match(await view('id=2'),/Консультация/);
+assert.doesNotMatch(await view('id=2'),/id="order-1"/);
+assert.match(await view('id=2&mode=Авто'),/Подходящих заявок нет/);
+assert.match(await view('view=tariffs'),/class="rate"/);
+assert.doesNotMatch(await view('view=tariffs'),/id="order-1"/);
+assert.doesNotMatch(await (await send('/admin?view=tariffs')).text(),/class="rate"/);
 const stored=db.prepare('select * from orders where id=1').get();
 assert.ok(stored.contact_data.length>50);
 assert.doesNotMatch(JSON.stringify(stored),/Анна|2025550145/);
