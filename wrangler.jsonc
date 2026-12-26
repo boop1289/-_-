@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "trimarshrut",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "trimarshrut-db",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}

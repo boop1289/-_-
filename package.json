@@ -6,9 +6,14 @@
     "build": "node scripts/build.mjs",
     "validate": "node scripts/validate-artifact.mjs",
     "test": "node scripts/check.mjs",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "deploy": "npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "dev:cloudflare": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev --local"
   },
   "engines": {
     "node": "24.x"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
   }
 }
