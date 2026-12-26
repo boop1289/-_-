@@ -26,8 +26,12 @@ assert.equal((await send('/api/order',{cargo,consent:false})).status,422);
 assert.equal((await send('/api/order',{cargo,consent:true},false,'https://different.invalid')).status,403);
 const customer={name:"Анна-Мария",phone:"+1 (202) 555-0145",consent:true};
 for(const x of [{},{...customer,consent:false},{...customer,name:' <x> '},{...customer,phone:'000000'},{...customer,phone:'0000000000'}])assert.equal((await send('/api/order',x)).status,422);
-let order=await send('/api/order',{cargo,...customer});assert.equal(order.status,201);assert.equal((await order.json()).id,1);
+const submission={requestId:crypto.randomUUID(),cargo,...customer};
+let order=await send('/api/order',submission);assert.equal(order.status,201);assert.equal((await order.json()).id,1);
 assert.equal((await send('/api/order',{cargo:null,...customer})).status,201);
+assert.equal((await (await send('/api/order',submission)).json()).id,1);
+assert.equal((await send('/api/order',{...submission,requestId:'bad'})).status,422);
+assert.equal(db.prepare('select count(*) as n from orders').get().n,2);
 assert.equal(db.prepare('select count(*) as n from legs').get().n,2);
 for(const path of ['/','/admin','/about','/services','/contacts','/privacy','/offers']){
  const t=await (await send(path)).text();

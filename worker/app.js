@@ -53,12 +53,28 @@ document.querySelectorAll('[data-mode]').forEach(button => button.onclick = () =
   refresh(); location.hash='calc'; legs.firstElementChild.querySelector('input').focus();
 });
 async function post(url,data) {
-  const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data)});
+  const order=url==='/api/order';
+  const unavailable=order?'Сервер не подтвердил приём заявки. Проверьте соединение и нажмите «Отправить заявку» ещё раз.':'Сервер временно недоступен. Повторите попытку.';
+  let response,payload;
+  for(let attempt=0;attempt<(order?2:1);attempt++){
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),12000);
+    try {
+      response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data),signal:controller.signal});
+      if(!response.headers.get('content-type')?.includes('application/json'))throw Error(unavailable);
+      payload=await response.json();
+      if(order&&response.ok&&!(Number.isSafeInteger(payload?.id)&&payload.id>0))throw Error(unavailable);
+      break;
+    } catch {
+      if(!order||attempt||(response&&response.status>=400&&response.status<500))throw Error(unavailable);
+      byId('notice').textContent='Нет подтверждения. Повторяем отправку…';
+      await new Promise(resolve=>setTimeout(resolve,900));
+    } finally {clearTimeout(timer);}
+  }
   if(response.status===419) throw Error('Сессия истекла. Обновите страницу и повторите действие.');
   if(response.status===429) throw Error('Слишком много запросов. Повторите через минуту.');
-  if(!response.headers.get('content-type')?.includes('application/json')) throw Error('Сервер временно недоступен. Повторите попытку.');
-  const payload=await response.json();
-  if(!response.ok) throw Error(Object.values(payload.errors || {}).flat()[0] || 'Не удалось обработать запрос.');
+
+  if(!response.ok) throw Error(Object.values(payload.errors || {}).flat()[0] || payload.error || 'Не удалось обработать запрос.');
   return payload;
 }
 byId('calculator').onsubmit = async event => {
@@ -94,6 +110,7 @@ byId('calculator').onsubmit = async event => {
     result.textContent=error instanceof TypeError?'Проверьте соединение и повторите расчёт.':error.message; } }
   finally {button.disabled=false;}
 };
+let requestId;
 byId('orderform').onsubmit = async event => {
   event.preventDefault();
   const form=event.currentTarget, button=form.querySelector('button');
@@ -104,8 +121,9 @@ byId('orderform').onsubmit = async event => {
   }
   button.disabled=true; byId('notice').textContent='Сохранение…';
   try {
-    const data=await post('/api/order',{name:byId('name').value,phone:byId('phone').value,consent:byId('consent').checked,cargo:quote});
-    form.reset(); byId('notice').textContent='Заявка № '+data.id+' отправлена. Сохраните номер заявки.';
+    requestId??=crypto.randomUUID();
+    const data=await post('/api/order',{requestId,name:byId('name').value,phone:byId('phone').value,consent:byId('consent').checked,cargo:quote});
+    requestId=null; form.reset(); byId('notice').textContent='Заявка № '+data.id+' отправлена. Сохраните номер заявки.';
   } catch(error) { byId('notice').textContent=error instanceof TypeError?'Нет связи с сервером. Проверьте соединение.':error.message; }
   finally { button.disabled=false; }
 };

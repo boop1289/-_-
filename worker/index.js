@@ -85,12 +85,17 @@ async function contactBlock(secret,o){
 async function record(db,data,secret){
  const contact=readContact(data);
  const result=data.cargo==null?null:calculate(data.cargo,await rates(db));
- const ref=crypto.randomUUID(),now=Date.now();
+ // A retry after losing the response must return the original order number.
+ const requestId=data.requestId??crypto.randomUUID();
+ check(typeof requestId==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(requestId),'Обновите страницу и повторите отправку.');
+ const ref=await digest(JSON.stringify([requestId,contact,data.cargo??null])),now=Date.now();
  const sealed=await sealContact(secret,ref,contact);
  const stmts=[db.prepare('DELETE FROM orders WHERE created_at < ?').bind(now-30*86400000),
- db.prepare('INSERT INTO orders(ref,price,days,weight,volume,created_at,contact_data) VALUES (?,?,?,?,?,?,?) RETURNING id').bind(ref,result?.estimate.price??null,result?.estimate.days??null,result?.weight??null,result?.volume??null,now,sealed)];
- for(const [i,l] of (result?.rows||[]).entries())stmts.push(db.prepare('INSERT INTO legs(ref,position,start_city,end_city,mode,km,cost) VALUES(?,?,?,?,?,?,?)').bind(ref,i+1,l.from,l.to,l.mode,l.km,l.price));
- const responses=await db.batch(stmts);return json({id:responses[1].results[0].id},201);
+ db.prepare('INSERT INTO orders(ref,price,days,weight,volume,created_at,contact_data) VALUES (?,?,?,?,?,?,?) ON CONFLICT(ref) DO NOTHING').bind(ref,result?.estimate.price??null,result?.estimate.days??null,result?.weight??null,result?.volume??null,now,sealed)];
+ for(const [i,l] of (result?.rows||[]).entries())stmts.push(db.prepare('INSERT INTO legs(ref,position,start_city,end_city,mode,km,cost) VALUES(?,?,?,?,?,?,?) ON CONFLICT(ref,position) DO NOTHING').bind(ref,i+1,l.from,l.to,l.mode,l.km,l.price));
+ stmts.push(db.prepare('SELECT id FROM orders WHERE ref=?').bind(ref));
+ const responses=await db.batch(stmts);
+ return json({id:responses.at(-1).results[0].id},201);
 }
 const cookieName='__Host-trim_session';
 async function digest(value){
