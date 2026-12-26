@@ -1,0 +1,13 @@
+*
+!package.json
+!server.mjs
+!database.mjs
+!drizzle/
+!drizzle/*.sql
+!scripts/
+!scripts/*.mjs
+!worker/
+!worker/*.js
+!worker/*.css
+!worker/*.html
+!worker/*.webp

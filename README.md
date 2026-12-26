@@ -15,11 +15,26 @@ npm start
 
 Калькулятор доступен по адресу http://localhost:3000/#calc. Для запросов с другого домена задайте RENDER_EXTERNAL_URL с протоколом и портом. Сервер слушает PORT.
 
-## Render
+## Render через Docker
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/boop1289/-_-)
 
-В разделе Blueprints выберите репозиторий с файлом render.yaml. Он описывает один бесплатный Web Service. Сборка запускает проверки до старта сервера.
+1. Нажмите **Deploy to Render** и войдите в Render. Если потребуется, предоставьте Render доступ к репозиторию `boop1289/-_-`.
+2. Введите имя Blueprint, например `trimarshrut`. Проверьте, что выбран один Web Service с тарифом Free, и подтвердите создание.
+3. Когда появится статус **Live**, откройте адрес сервиса и добавьте `/#calc` для перехода к калькулятору.
+
+Для ручного подключения выберите **New → Web Service → Public Git Repository**, укажите `https://github.com/boop1289/-_-.git`, ветку `main`, язык **Docker** и тариф **Free**. Оставьте корневую папку и Docker Command пустыми. Файл `Dockerfile` в корне проекта запускает сборку, проверки и сервер. Render задаёт порт через `PORT`.
+
+### Локальная проверка Docker
+
+```sh
+docker build -t trimarshrut .
+docker run --rm -p 127.0.0.1:10000:10000 trimarshrut
+```
+
+Откройте http://localhost:10000/#calc.
+
+## Хранение данных
 
 По умолчанию это демонстрационный режим. SQLite и случайный ключ шифрования существуют в памяти процесса. При остановке, перезапуске или новой публикации исчезнут заявки, изменения тарифов и сессии. Используйте вымышленные контакты.
 
