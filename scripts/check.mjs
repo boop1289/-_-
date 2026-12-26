@@ -32,10 +32,11 @@ assert.equal(db.prepare('select count(*) as n from legs').get().n,2);
 for(const path of ['/','/admin','/about','/services','/contacts','/privacy','/offers']){
  const t=await (await send(path)).text();
  assert.equal(t.split('© 2026 Денис Розенберг. Все права защищены.').length,2);
- if(path!='/admin')assert.doesNotMatch(t,/\/admin/);
+ if(path==='/')assert.equal(t.split('href="/admin"').length-1,2);
+ if(path!='/admin')assert.doesNotMatch(t,/admin\/(orders|tariffs|logout)/);
  assert.doesNotMatch(t,/signin-with-chatgpt|signout-with-chatgpt/);
 }
-const attempt=(password,otp='')=>send('/admin/login',new URLSearchParams({password,otp}));
+const attempt=(password,otp='')=>send('/admin/login',new URLSearchParams({username:'admin',password,otp}));
 assert.equal((await attempt('wrong')).status,401);
 assert.equal((await attempt(testPassword)).status,401);
 assert.equal((await attempt('wrong',otp())).status,401);
@@ -85,7 +86,10 @@ env.DISPATCHER_AUTH='password';
 const form=await (await send('/admin')).text();
 assert.match(form,/name="password"/);
 assert.doesNotMatch(form,/name="otp"|one-time-code/);
-const byPassword=password=>send('/admin/login',new URLSearchParams({password}));
+assert.match(form,/name="username"/);
+const byPassword=(password,username='admin')=>send('/admin/login',new URLSearchParams({username,password}));
+assert.equal((await byPassword(testPassword,'visitor')).status,401);
+assert.equal((await send('/admin/login',new URLSearchParams({password:testPassword}))).status,401);
 assert.equal((await byPassword('')).status,401);
 assert.equal((await byPassword('wrong')).status,401);
 const authorized=await byPassword(testPassword);

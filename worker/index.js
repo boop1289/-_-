@@ -6,7 +6,7 @@ const headers={'X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin
 function html(content,status=200){return new Response(content,{status,headers:{...headers,'Content-Type':'text/html; charset=utf-8'}})}
 function json(data,status=200,extra={}){return Response.json(data,{status,headers:{...headers,...extra}})}
 function page(title,body,status=200){
- return html(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} | ТриМаршрут</title><link rel="stylesheet" href="/static/style.css?v=orders1"></head><body><main class="simple"><a href="/">← Главная</a><section class="panel"><h1>${title}</h1>${body}</section></main><footer><div class="wrap copyright">© 2026 Денис Розенберг. Все права защищены.</div></footer></body></html>`,status)
+ return html(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} | ТриМаршрут</title><link rel="stylesheet" href="/static/style.css?v=admin2"></head><body><main class="simple"><a href="/">← Главная</a><section class="panel"><h1>${title}</h1>${body}</section></main><footer><div class="wrap copyright">© 2026 Денис Розенберг. Все права защищены.</div></footer></body></html>`,status)
 }
 const info={
  about:['О проекте','<p>«ТриМаршрут» помогает сравнить варианты доставки по автомобильным, железнодорожным и авиационным маршрутам. Калькулятор учитывает расстояние и стоимость перегрузки. Укажите длину каждого участка вручную.</p><p>Оставьте заявку, чтобы обсудить условия. Стоимость и срок предварительные. Отправка заявки не бронирует транспорт.</p><a class="primary" href="/#calc">Рассчитать стоимость</a>'],
@@ -114,7 +114,7 @@ async function matchOwnerCode(seed,code,now){
 }
 function loginPage(requireCode,error='',status=200){
  const codeField=requireCode?'<label for="otp">Одноразовый код</label><input id="otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 цифр" required>':'';
- return page('Вход для владельца',`<form class="dispatch-login" action="/admin/login" method="post"><label for="password">Пароль</label><input id="password" name="password" type="password" required autocomplete="current-password" maxlength="128">${codeField}${error?'<div role="alert">'+error+'</div>':''}<button type="submit" class="primary">Войти</button></form>`,status)
+ return page('Вход для администратора',`<form class="dispatch-login" action="/admin/login" method="post"><label for="username">Логин</label><input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required><label for="password">Пароль</label><input id="password" name="password" type="password" required autocomplete="current-password" maxlength="128">${codeField}${error?'<div role="alert">'+error+'</div>':''}<button type="submit" class="primary">Войти</button></form>`,status)
 }
 function backToPanel(token=''){
  return new Response(null,{status:303,headers:{...headers,Location:'/admin','Set-Cookie':cookieName+'='+token+'; Path=/; Max-Age='+(token?3600:0)+'; Secure; HttpOnly; SameSite=Lax'}})
@@ -124,7 +124,7 @@ async function dispatcher(req,url,env){
  const requireCode=env.DISPATCHER_AUTH!=='password';
  const seed=requireCode?env.OWNER_TOTP_KEY:'';
  const showLogin=(...args)=>loginPage(requireCode,...args);
- const sessionKey=token=>digest(secret+'|owner-v3|'+(requireCode?seed:'password')+'|'+token);
+ const sessionKey=token=>digest(secret+'|admin-v4|'+(requireCode?seed:'password')+'|'+token);
  if(!/^[a-f0-9]{64}$/.test(secret||'')||(requireCode&&!/^[-A-Za-z0-9+/]{43}=$/.test(seed||'')))return page('Вход для диспетчера','<p>Вход временно недоступен.</p>',503);
  if(req.method==='POST'&&url.pathname==='/admin/login'){
   if(req.headers.get('content-type')?.split(';')[0]!=='application/x-www-form-urlencoded')return showLogin('Проверьте форму входа.',400);
@@ -134,15 +134,16 @@ async function dispatcher(req,url,env){
     db.prepare('INSERT INTO login_attempts(scope,tries,expires) VALUES(?,1,?) ON CONFLICT(scope) DO UPDATE SET tries=tries+1 RETURNING tries').bind(scope,now+300)
   ]);
   if(attempts[1].results[0].tries>8)return showLogin('Слишком много попыток. Попробуйте через пять минут.',429);
-  const form=await req.formData(),password=form.get('password');
+  const form=await req.formData(),password=form.get('password'),username=form.get('username');
   const actual=await digest(typeof password==='string'&&password.length<=128?password:'');
   let diff=0;
   for(let i=0;i<64;i++)diff|=actual.charCodeAt(i)^secret.charCodeAt(i);
-  if(!requireCode&&(diff||!password))return showLogin('Проверьте пароль.',401);
+  const validLogin=typeof username==='string'&&username.trim()==='admin'&&password&&diff===0;
+  if(!requireCode&&!validLogin)return showLogin('Проверьте логин и пароль.',401);
   if(requireCode){
    const step=await matchOwnerCode(seed,form.get('otp'),now);
-   const denied=()=>showLogin('Проверьте пароль и код. Если код уже использован, дождитесь следующего.',401);
-   if(diff||!password||step===null)return denied();
+   const denied=()=>showLogin('Проверьте логин, пароль и код. Если код уже использован, дождитесь следующего.',401);
+   if(!validLogin||step===null)return denied();
    const used=await db.prepare('INSERT INTO owner_access(id,last_step) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET last_step=excluded.last_step WHERE last_step<excluded.last_step RETURNING last_step').bind(step).all();
    if(!used.results.length)return denied();
   }
