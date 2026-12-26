@@ -112,44 +112,51 @@ async function matchOwnerCode(seed,code,now){
  }
  return match;
 }
-function loginPage(error='',status=200){
- return page('Вход для владельца',`<form class="dispatch-login" action="/admin/login" method="post"><label for="password">Пароль</label><input id="password" name="password" type="password" required autocomplete="current-password" maxlength="128"><label for="otp">Одноразовый код</label><input id="otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 цифр" required>${error?'<div role="alert">'+error+'</div>':''}<button type="submit" class="primary">Войти</button></form>`,status)
+function loginPage(requireCode,error='',status=200){
+ const codeField=requireCode?'<label for="otp">Одноразовый код</label><input id="otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 цифр" required>':'';
+ return page('Вход для владельца',`<form class="dispatch-login" action="/admin/login" method="post"><label for="password">Пароль</label><input id="password" name="password" type="password" required autocomplete="current-password" maxlength="128">${codeField}${error?'<div role="alert">'+error+'</div>':''}<button type="submit" class="primary">Войти</button></form>`,status)
 }
 function backToPanel(token=''){
  return new Response(null,{status:303,headers:{...headers,Location:'/admin','Set-Cookie':cookieName+'='+token+'; Path=/; Max-Age='+(token?3600:0)+'; Secure; HttpOnly; SameSite=Lax'}})
 }
 async function dispatcher(req,url,env){
  const db=env.DB,secret=env.DISPATCHER_DIGEST,now=Math.floor(Date.now()/1000);
- const seed=env.OWNER_TOTP_KEY;
- if(!/^[a-f0-9]{64}$/.test(secret||'')||!/^[-A-Za-z0-9+/]{43}=$/.test(seed||''))return page('Вход для диспетчера','<p>Вход временно недоступен.</p>',503);
+ const requireCode=env.DISPATCHER_AUTH!=='password';
+ const seed=requireCode?env.OWNER_TOTP_KEY:'';
+ const showLogin=(...args)=>loginPage(requireCode,...args);
+ const sessionKey=token=>digest(secret+'|owner-v3|'+(requireCode?seed:'password')+'|'+token);
+ if(!/^[a-f0-9]{64}$/.test(secret||'')||(requireCode&&!/^[-A-Za-z0-9+/]{43}=$/.test(seed||'')))return page('Вход для диспетчера','<p>Вход временно недоступен.</p>',503);
  if(req.method==='POST'&&url.pathname==='/admin/login'){
-  if(req.headers.get('content-type')?.split(';')[0]!=='application/x-www-form-urlencoded')return loginPage('Проверьте форму входа.',400);
+  if(req.headers.get('content-type')?.split(';')[0]!=='application/x-www-form-urlencoded')return showLogin('Проверьте форму входа.',400);
   const scope=await digest(secret+'|login|'+(req.headers.get('cf-connecting-ip')||'shared')+'|'+Math.floor(now/300));
   const attempts=await db.batch([
     db.prepare('DELETE FROM login_attempts WHERE expires <= ?').bind(now),
     db.prepare('INSERT INTO login_attempts(scope,tries,expires) VALUES(?,1,?) ON CONFLICT(scope) DO UPDATE SET tries=tries+1 RETURNING tries').bind(scope,now+300)
   ]);
-  if(attempts[1].results[0].tries>8)return loginPage('Слишком много попыток. Попробуйте через пять минут.',429);
+  if(attempts[1].results[0].tries>8)return showLogin('Слишком много попыток. Попробуйте через пять минут.',429);
   const form=await req.formData(),password=form.get('password');
   const actual=await digest(typeof password==='string'&&password.length<=128?password:'');
   let diff=0;
   for(let i=0;i<64;i++)diff|=actual.charCodeAt(i)^secret.charCodeAt(i);
-  const step=await matchOwnerCode(seed,form.get('otp'),now);
-  const denied=()=>loginPage('Проверьте пароль и код. Если код уже использован, дождитесь следующего.',401);
-  if(diff||step===null)return denied();
-  const used=await db.prepare('INSERT INTO owner_access(id,last_step) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET last_step=excluded.last_step WHERE last_step<excluded.last_step RETURNING last_step').bind(step).all();
-  if(!used.results.length)return denied();
+  if(!requireCode&&(diff||!password))return showLogin('Проверьте пароль.',401);
+  if(requireCode){
+   const step=await matchOwnerCode(seed,form.get('otp'),now);
+   const denied=()=>showLogin('Проверьте пароль и код. Если код уже использован, дождитесь следующего.',401);
+   if(diff||!password||step===null)return denied();
+   const used=await db.prepare('INSERT INTO owner_access(id,last_step) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET last_step=excluded.last_step WHERE last_step<excluded.last_step RETURNING last_step').bind(step).all();
+   if(!used.results.length)return denied();
+  }
   const token=crypto.randomUUID()+crypto.randomUUID();
   await db.batch([
    db.prepare('DELETE FROM dispatcher_sessions'),
    db.prepare('DELETE FROM login_attempts WHERE scope=?').bind(scope),
-   db.prepare('INSERT INTO dispatcher_sessions(session_key,expires) VALUES(?,?)').bind(await digest(secret+'|owner-v2|'+seed+'|'+token),now+3600)
+   db.prepare('INSERT INTO dispatcher_sessions(session_key,expires) VALUES(?,?)').bind(await sessionKey(token),now+3600)
   ]);
   return backToPanel(token);
  }
  const token=(req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1);
  if(token&&/^[a-f0-9-]{72}$/.test(token)){
-  const key=await digest(secret+'|owner-v2|'+seed+'|'+token);
+  const key=await sessionKey(token);
   if(req.method==='POST'&&url.pathname==='/admin/logout'){
    await db.prepare('DELETE FROM dispatcher_sessions WHERE session_key=?').bind(key).run();
    return backToPanel();
@@ -157,7 +164,7 @@ async function dispatcher(req,url,env){
   const session=await db.prepare('SELECT 1 FROM dispatcher_sessions WHERE session_key=? AND expires>?').bind(key,now).all();
   if(session.results.length)return admin(req,url,db,env.ORDER_CONTACT_KEY);
  }
- return req.method==='POST'?loginPage('Войдите в панель, чтобы продолжить.',403):loginPage();
+ return req.method==='POST'?showLogin('Войдите в панель, чтобы продолжить.',403):showLogin();
 }
 async function admin(req,url,db,secret){
  if(req.method==='POST'){
