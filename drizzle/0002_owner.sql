@@ -1,0 +1,1 @@
+CREATE TABLE owner_access (id INTEGER PRIMARY KEY CHECK(id=1), last_step INTEGER NOT NULL);

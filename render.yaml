@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: trimarshrut
+    runtime: node
+    plan: free
+    buildCommand: npm run build && npm run validate && npm test
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
